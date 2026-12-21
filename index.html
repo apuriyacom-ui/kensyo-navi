@@ -145,6 +145,21 @@ footer h2{font-size:17px;color:#ffd23f}
 .winner-box{background:#fff;border:3px solid #f39c12;border-radius:18px;padding:18px;box-shadow:6px 6px 0 #ffd23f}
 .winner-box .share a{background:#d92323}
 .feature-note{font-size:12.5px;color:#555;line-height:1.6}
+
+/* 2026-12-22 表示安定化 */
+#countLabel{display:inline-block;min-width:190px;font-variant-numeric:tabular-nums;font-weight:700}
+#appliedCount{display:inline-block;min-width:104px;font-variant-numeric:tabular-nums}
+#deadlineFilterLabel{display:inline-block;min-height:1.4em}
+.filter-summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%;min-height:38px;border-top:2px dashed #e3d9b8;padding-top:10px}
+.filter-summary .fs-label{font-weight:900;font-size:14px}
+.filter-summary .fs-chip{background:#222;color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800}
+.filter-summary .fs-none{color:#555;font-size:13px;font-weight:700}
+#resetFilters{border:2px solid #b51a1a;background:#fff;color:#b51a1a;border-radius:999px;padding:6px 16px;font-weight:900;cursor:pointer;font-size:14px}
+.card-actions{align-items:stretch;min-height:44px}
+.card-actions .apply{min-width:0;display:flex;align-items:center;justify-content:center}
+.fav{flex:0 0 38px;width:38px;padding:0;line-height:1}
+.applied-btn{flex:0 0 104px;width:104px;padding:8px 2px;white-space:nowrap;text-align:center}
+@media(max-width:640px){.fav{flex-basis:32px;width:32px}.applied-btn{flex-basis:88px;width:88px;font-size:11px}.card-actions{gap:6px}}
 </style>
 </head>
 <body>
@@ -213,6 +228,7 @@ footer h2{font-size:17px;color:#ffd23f}
 <span id="deadlineFilterLabel"></span>
 </div>
 <span id="countLabel" aria-live="polite"></span>
+<div class="filter-summary" aria-live="polite"><span class="fs-label">現在の絞り込み：</span><span id="filterSummary"></span><button type="button" id="resetFilters">絞り込みをリセット</button></div>
 </div>
 <div class="grid" id="grid">
 <article class="card" data-id="38" data-cats="オープン その場で当たる 大量当選" data-genre="コンビニ・食品" data-deadline="2026-12-21" data-wn="50000" data-ease="5" data-cond="nopurchase nopostal" data-text="ファミマ大賞2026 ダブルシュー無料クーポンxキャンペーンファミリーマート「クリームたっぷり! ダブルシュー」無料クーポンコンビニ・食品">
@@ -53350,13 +53366,19 @@ var q=document.getElementById('q'),genre=document.getElementById('genre'),sort=d
 var moreBtn=document.getElementById('moreBtn'),countLabel=document.getElementById('countLabel');
 var activeCat='',shown=200,favs=[],applied=[],activeConds={},activeDeadline='',activeGenreExact='';
 try{applied=JSON.parse(localStorage.getItem('kensyo-applied')||'[]')}catch(e){applied=[]}
+var cardIds={};cards.forEach(function(c){cardIds[c.dataset.id]=1});
+function cleanIds(a){var seen={},out=[];(a||[]).forEach(function(id){id=String(id);if(cardIds[id]&&!seen[id]){seen[id]=1;out.push(id)}});return out}
+applied=cleanIds(applied);
 function saveApplied(){try{localStorage.setItem('kensyo-applied',JSON.stringify(applied))}catch(e){}}
 var hideApplied=document.getElementById('hideApplied'),appliedCount=document.getElementById('appliedCount'),deadlineFilterLabel=document.getElementById('deadlineFilterLabel');
-function refreshApplied(){cards.forEach(function(c){var on=applied.indexOf(c.dataset.id)>=0;c.classList.toggle('is-applied',on);var b=c.querySelector('[data-applied]');if(b){b.textContent=on?'応募済み ✓':'応募済みにする';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}});if(appliedCount)appliedCount.textContent='応募済み '+applied.length+'件';}
+function paintApplied(c){var on=applied.indexOf(c.dataset.id)>=0;c.classList.toggle('is-applied',on);var b=c.querySelector('[data-applied]');if(b){b.textContent=on?'応募済み ✓':'応募済みにする';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}
+function refreshApplied(){cards.forEach(paintApplied);if(appliedCount)appliedCount.textContent='応募済み '+applied.length+'件';}
 try{favs=JSON.parse(localStorage.getItem('kensyo-favs')||'[]')}catch(e){favs=[]}
+favs=cleanIds(favs);
 function saveFavs(){try{localStorage.setItem('kensyo-favs',JSON.stringify(favs))}catch(e){}}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function refreshFav(){cards.forEach(function(c){var b=c.querySelector('[data-fav]');var on=favs.indexOf(c.dataset.id)>=0;b.textContent=on?'★':'☆';b.classList.toggle('on',on)})}
+function paintFav(c){var b=c.querySelector('[data-fav]');if(!b)return;var on=favs.indexOf(c.dataset.id)>=0;b.textContent=on?'★':'☆';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+function refreshFav(){cards.forEach(paintFav)}
 function apply(){
  var kw=q.value.trim().toLowerCase(),g=genre.value,today=todayStr();
  var list=cards.filter(function(c){
@@ -53370,24 +53392,55 @@ function apply(){
   if(hideApplied&&hideApplied.checked&&applied.indexOf(c.dataset.id)>=0)return false;
   for(var k in activeConds){if(activeConds[k]&&(' '+(c.dataset.cond||'')+' ').indexOf(' '+k+' ')<0)return false;}
   return true;});
- if(sort.value==='ease')list.sort(function(a,b){return ((+b.dataset.ease)-(+a.dataset.ease))||((+b.dataset.wn)-(+a.dataset.wn))||(a.dataset.deadline<b.dataset.deadline?-1:1)});
- else if(sort.value==='wn')list.sort(function(a,b){return (+b.dataset.wn)-(+a.dataset.wn)});
+ function byDeadline(a,b){if(a.dataset.deadline!==b.dataset.deadline)return a.dataset.deadline<b.dataset.deadline?-1:1;return (+a.dataset.id)-(+b.dataset.id)}
+ if(sort.value==='ease')list.sort(function(a,b){return ((+b.dataset.ease)-(+a.dataset.ease))||((+b.dataset.wn)-(+a.dataset.wn))||byDeadline(a,b)});
+ else if(sort.value==='wn')list.sort(function(a,b){return ((+b.dataset.wn)-(+a.dataset.wn))||byDeadline(a,b)});
  else if(sort.value==='new')list.sort(function(a,b){return (+b.dataset.id)-(+a.dataset.id)});
- else list.sort(function(a,b){return a.dataset.deadline<b.dataset.deadline?-1:1});
+ else list.sort(byDeadline);
  cards.forEach(function(c){c.classList.add('hidden')});
- list.slice(0,shown).forEach(function(c){c.classList.remove('hidden');grid.appendChild(c)});
+ list.slice(0,shown).forEach(function(c,i){c.classList.remove('hidden');c.style.order=i});
  countLabel.textContent=list.length+'件中 '+Math.min(shown,list.length)+'件を表示';
  moreBtn.style.display=list.length>shown?'':'none';
+ updateFilterSummary();
 }
-document.querySelectorAll('[data-cat]').forEach(function(b){b.addEventListener('click',function(){
- document.querySelectorAll('[data-cat]').forEach(function(x){x.classList.remove('active')});
+var condNames={nopurchase:'購入不要',nosns:'SNS不要',nopostal:'ハガキ不要',online:'オンライン応募'};
+function updateFilterSummary(){
+ var el=document.getElementById('filterSummary');if(!el)return;
+ var parts=[];
+ if(activeCat)parts.push('カテゴリ：'+activeCat);
+ if(q.value.trim())parts.push('検索：「'+q.value.trim()+'」');
+ if(genre.value)parts.push('ジャンル：'+genre.value);
+ if(activeGenreExact)parts.push('ジャンル（ランキング）：'+activeGenreExact);
+ for(var k in activeConds){if(activeConds[k])parts.push(condNames[k]||k)}
+ if(activeDeadline)parts.push('締切：'+activeDeadline);
+ if(favOnly.checked)parts.push('お気に入りのみ');
+ if(hideApplied&&hideApplied.checked)parts.push('応募済みを隠す');
+ el.innerHTML='';
+ if(!parts.length){var sp=document.createElement('span');sp.className='fs-none';sp.textContent='なし（全件表示）';el.appendChild(sp);return}
+ parts.forEach(function(t){var sp=document.createElement('span');sp.className='fs-chip';sp.textContent=t;el.appendChild(sp);el.appendChild(document.createTextNode(' '))});
+}
+document.getElementById('resetFilters').addEventListener('click',function(){
+ activeCat='';activeConds={};activeDeadline='';activeGenreExact='';shown=200;
+ q.value='';genre.value='';favOnly.checked=false;if(hideApplied)hideApplied.checked=false;
+ document.querySelectorAll('.chip[data-cat]').forEach(function(x){x.classList.toggle('active',x.dataset.cat==='')});
+ document.querySelectorAll('.cond-chip[data-cond]').forEach(function(x){x.classList.remove('active');x.setAttribute('aria-pressed','false')});
+ document.querySelectorAll('.cal-day').forEach(function(x){x.classList.remove('active')});
+ document.querySelectorAll('.genre-chip').forEach(function(x){x.classList.remove('active')});
+ if(deadlineFilterLabel)deadlineFilterLabel.textContent='';
+ var note=document.getElementById('calNote');if(note)note.textContent='今後14日間の締切件数です。';
+ apply();
+});
+document.querySelectorAll('.chip[data-cat]').forEach(function(b){b.addEventListener('click',function(){
+ document.querySelectorAll('.chip[data-cat]').forEach(function(x){x.classList.remove('active')});
  b.classList.add('active');activeCat=b.dataset.cat;shown=200;apply();})});
-[q,genre,sort,favOnly].forEach(function(el){el.addEventListener('input',function(){shown=200;apply()});el.addEventListener('change',function(){shown=200;apply()})});
+var qTimer=null;
+q.addEventListener('input',function(){clearTimeout(qTimer);qTimer=setTimeout(function(){shown=200;apply()},250)});
+[genre,sort,favOnly].forEach(function(el){el.addEventListener('change',function(){shown=200;apply()})});
 moreBtn.addEventListener('click',function(){shown+=200;apply()});
 grid.addEventListener('click',function(e){var b=e.target.closest('[data-fav]');if(!b)return;
  var id=b.dataset.fav,i=favs.indexOf(id);
  if(i>=0)favs.splice(i,1);else favs.push(id);
- saveFavs();refreshFav();if(favOnly.checked)apply();});
+ saveFavs();paintFav(b.closest('.card'));});
 document.getElementById('csvBtn').addEventListener('click',function(){
  var rows=[['キャンペーン名','主催者','締切','応募URL']];
  cards.forEach(function(c){if(favs.indexOf(c.dataset.id)<0)return;
@@ -53418,8 +53471,8 @@ document.getElementById('closeAllBtn').addEventListener('click',function(){
 });
 genre.addEventListener('change',function(){activeGenreExact='';document.querySelectorAll('.genre-chip').forEach(function(x){x.classList.remove('active')})});
 if(hideApplied)hideApplied.addEventListener('change',function(){shown=200;apply()});
-document.querySelectorAll('[data-cond]').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.cond;activeConds[k]=!activeConds[k];b.classList.toggle('active',!!activeConds[k]);shown=200;apply()})});
-grid.addEventListener('click',function(e){var b=e.target.closest('[data-applied]');if(!b)return;var id=b.dataset.applied,i=applied.indexOf(id);if(i>=0)applied.splice(i,1);else applied.push(id);saveApplied();refreshApplied();if(hideApplied&&hideApplied.checked)apply();});
+document.querySelectorAll('.cond-chip[data-cond]').forEach(function(b){b.setAttribute('aria-pressed','false');b.addEventListener('click',function(){var k=b.dataset.cond;activeConds[k]=!activeConds[k];b.classList.toggle('active',!!activeConds[k]);b.setAttribute('aria-pressed',activeConds[k]?'true':'false');shown=200;apply()})});
+grid.addEventListener('click',function(e){var b=e.target.closest('[data-applied]');if(!b)return;var id=b.dataset.applied,i=applied.indexOf(id);if(i>=0)applied.splice(i,1);else applied.push(id);saveApplied();paintApplied(b.closest('.card'));if(appliedCount)appliedCount.textContent='応募済み '+applied.length+'件';});
 function fmtDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function buildCalendar(){
  var today=new Date();today.setHours(0,0,0,0);
@@ -53439,14 +53492,18 @@ function buildCalendar(){
  var note=document.getElementById('calNote');if(note)note.textContent=activeDeadline?('「'+activeDeadline+'締切」で絞り込み中です。日付をもう一度押すと解除します。'):'今後14日間の締切件数です。';
  if(deadlineFilterLabel)deadlineFilterLabel.textContent=activeDeadline?('締切：'+activeDeadline+' で絞り込み中'):'';
 }
-function setDeadline(ds){activeDeadline=ds;shown=200;buildCalendar();apply();var t=document.getElementById('campaign-list');if(t&&ds&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth'})}
+function setDeadline(ds){activeDeadline=ds;shown=200;
+ document.querySelectorAll('.cal-day').forEach(function(x){x.classList.toggle('active',x.dataset.date===ds)});
+ var note=document.getElementById('calNote');if(note)note.textContent=activeDeadline?('「'+activeDeadline+'締切」で絞り込み中です。日付をもう一度押すと解除します。'):'今後14日間の締切件数です。';
+ if(deadlineFilterLabel)deadlineFilterLabel.textContent=activeDeadline?('締切：'+activeDeadline+' で絞り込み中'):'';
+ apply();}
 function buildGenreRank(){
  var today=todayStr(),counts={};
  cards.forEach(function(c){if(c.dataset.deadline<today)return;counts[c.dataset.genre]=(counts[c.dataset.genre]||0)+1});
  var top=Object.keys(counts).sort(function(a,b){return counts[b]-counts[a]}).slice(0,12);
  var el=document.getElementById('genreRank');if(!el)return;el.innerHTML='';
  top.forEach(function(g,i){var b=document.createElement('button');b.type='button';b.className='genre-chip'+(activeGenreExact===g?' active':'');b.innerHTML=(i+1)+'位 '+g+' <b>'+counts[g]+'件</b>';
-  b.addEventListener('click',function(){activeGenreExact=(activeGenreExact===g?'':g);shown=200;buildGenreRank();apply();var t=document.getElementById('campaign-list');if(t&&activeGenreExact&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth'})});
+  b.addEventListener('click',function(){activeGenreExact=(activeGenreExact===g?'':g);shown=200;document.querySelectorAll('.genre-chip').forEach(function(x){x.classList.toggle('active',x===b&&!!activeGenreExact)});apply();});
   el.appendChild(b);});
 }
 function updateCondCounts(){
@@ -53454,6 +53511,7 @@ function updateCondCounts(){
  cards.forEach(function(c){if(c.dataset.deadline<today)return;(c.dataset.cond||'').split(' ').forEach(function(k){if(counts.hasOwnProperty(k))counts[k]++})});
  document.querySelectorAll('[data-cond-count]').forEach(function(el){el.textContent='（'+counts[el.dataset.condCount]+'件）'});
 }
+(function(){var t=new Date();t.setHours(0,0,0,0);cards.forEach(function(c){var el=c.querySelector('.days');if(!el)return;var d=c.dataset.deadline;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){el.textContent='随時受付';return}var diff=Math.round((new Date(d+'T00:00:00')-t)/86400000);el.textContent=diff<0?'締切済み':(diff===0?'今日締切':'あと'+diff+'日')})})();
 refreshApplied();buildCalendar();buildGenreRank();updateCondCounts();
 refreshFav();apply();
 var catParam=new URLSearchParams(location.search).get('cat');
