@@ -52911,5 +52911,5 @@ if(catParam){var chip=document.querySelector('.chip[data-cat="'+catParam+'"]');i
 <script>
 (function(){var t=new Date();t.setHours(0,0,0,0);document.querySelectorAll('.qm-days').forEach(function(el){var d=el.getAttribute('data-qm-deadline');if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){el.textContent='締切：随時受付';return}var p=d.split('-');var diff=Math.round((new Date(+p[0],+p[1]-1,+p[2])-t)/86400000);var label=diff<0?'締切終了':(diff===0?'今日締切':(diff===1?'明日締切':'あと'+diff+'日'));el.textContent='締切：'+d+'（'+label+'）';});})();
 </script>
-</body>
+<script data-goatcounter="https://mainichi-kensyo.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></body>
 </html>
